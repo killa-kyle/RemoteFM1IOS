@@ -85,14 +85,19 @@ private struct InstrumentSite: UIViewRepresentable {
             // Use the editor's File menu command. Presets are fetched by SHRUB as the player reaches them.
             guard !opened, site.instrument == .shrub, view.url == site.instrument.url else { return }
             opened = true
-            view.evaluateJavaScript("""
-                (() => {
-                    const item = document.querySelector('#s1factory:not(:disabled)');
-                    item?.click();
-                    return !!item;
-                })()
-                """) { [weak self] result, _ in
-                    self?.site.bankHint = (result as? Bool) != true
+            // The editor fills the category after startup. Earlier clicks can be lost to its initial patch.
+            view.callAsyncJavaScript("""
+                const category = document.getElementById('preset-cat');
+                const item = document.getElementById('s1factory');
+                if (!category || !item) return false;
+                const wait = () => new Promise(resolve => setTimeout(resolve, 100));
+                for (let i = 0; i < 100 && !category.textContent.trim(); i++) await wait();
+                if (!category.textContent.trim() || item.disabled) return false;
+                item.click();
+                for (let i = 0; i < 100 && !category.textContent.includes('/'); i++) await wait();
+                return category.textContent.includes('/');
+                """, arguments: [:], in: nil, in: .page) { [weak self] result in
+                    self?.site.bankHint = (try? result.get() as? Bool) != true
                 }
         }
 
