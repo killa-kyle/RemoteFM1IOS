@@ -188,7 +188,9 @@ own. DEBUG `-makethumbs` runs each built-in core until it has one.
 In the app, **Firmware › Web instruments** opens [SHRUB](https://shrub.audio/editor/) or
 [X0X](https://charlesvestal.github.io/fm1-x0x/emu/) online. SHRUB opens its Serum 1 factory bank
 (**File › Browse Serum 1 Factory Presets**). The site plays its own sound and has no link to the FM-1.
-**Done** closes the site and restores the running firmware's sound setting.
+Leave the instrument open to resume it on the next launch. SHRUB remembers the selected factory preset,
+and X0X returns to the selected pattern after **Switch on**. Use **SAVE** in X0X to keep pattern edits.
+**Done** returns to the native firmware and makes it the next launch choice.
 
 ## Imported firmware (.rfm1)
 

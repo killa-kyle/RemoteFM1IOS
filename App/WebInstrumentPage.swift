@@ -82,24 +82,87 @@ private struct InstrumentSite: UIViewRepresentable {
         init(site: InstrumentSite) { self.site = site }
 
         func webView(_ view: WKWebView, didFinish _: WKNavigation!) {
-            // Use the editor's File menu command. Presets are fetched by SHRUB as the player reaches them.
-            guard !opened, site.instrument == .shrub, view.url == site.instrument.url else { return }
+            guard !opened, view.url == site.instrument.url else { return }
             opened = true
-            // The editor fills the category after startup. Earlier clicks can be lost to its initial patch.
-            view.callAsyncJavaScript("""
-                const category = document.getElementById('preset-cat');
-                const item = document.getElementById('s1factory');
-                if (!category || !item) return false;
-                const wait = () => new Promise(resolve => setTimeout(resolve, 100));
-                for (let i = 0; i < 100 && !category.textContent.trim(); i++) await wait();
-                if (!category.textContent.trim() || item.disabled) return false;
-                item.click();
-                for (let i = 0; i < 100 && !category.textContent.includes('/'); i++) await wait();
-                return category.textContent.includes('/');
-                """, arguments: [:], in: nil, in: .page) { [weak self] result in
+            switch site.instrument {
+            case .shrub:
+                view.callAsyncJavaScript(Self.shrub, arguments: [:], in: nil, in: .page) { [weak self] result in
                     self?.site.bankHint = (try? result.get() as? Bool) != true
                 }
+            case .x0x:
+                view.callAsyncJavaScript(Self.x0x, arguments: [:], in: nil, in: .page, completionHandler: nil)
+            }
         }
+
+        // Wait for the initial patch before opening the bank. Use the menu directly, even for a distant
+        // preset. Keep the selection in the site's WebKit storage and check its name in case the list moved.
+        private static let shrub = """
+            const category = document.getElementById('preset-cat');
+            const name = document.getElementById('preset-name');
+            const menu = document.getElementById('preset');
+            const factory = document.getElementById('s1factory');
+            if (!category || !name || !menu || !factory) return false;
+            const key = 'rfm1.shrub.preset';
+            let saved;
+            try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
+            const waitFor = async ready => {
+                for (let i = 0; i < 100 && !ready(); i++) await new Promise(r => setTimeout(r, 100));
+                return ready();
+            };
+            const position = () => parseInt(category.textContent, 10);
+            const serum = () => category.textContent.includes('/');
+            if (!await waitFor(position)) return false;
+            if (saved?.serum !== false) {
+                factory.click();
+                if (!await waitFor(serum)) return false;
+            }
+            if (saved?.name && name.textContent !== saved.name) {
+                menu.click();
+                const rows = [...document.querySelectorAll('.menu .menu-item')];
+                const matches = row => row?.textContent.trim().split(/  +/).pop() === saved.name;
+                const row = rows[saved.position - 1];
+                const target = matches(row) ? row : rows.find(matches);
+                if (target) target.click();
+                else document.body.click();
+            }
+            new MutationObserver(() => {
+                if (position() && name.textContent) {
+                    localStorage.setItem(key, JSON.stringify({
+                        position: position(), name: name.textContent, serum: serum()
+                    }));
+                }
+            }).observe(menu, {childList: true, characterData: true, subtree: true});
+            return true;
+            """
+
+        // X0X starts at pattern 1. After Switch on, turn PRESETS and listen for pattern announcements.
+        // SAVE belongs to the player: changing patterns must never write the contents of a pattern.
+        private static let x0x = """
+            const pattern = document.getElementById('live-p');
+            const knob = document.querySelector('[aria-label="PRESETS"]');
+            const status = document.getElementById('status');
+            if (!pattern || !knob || !status) return;
+            const key = 'rfm1.x0x.pattern';
+            const start = new MutationObserver(async () => {
+                if (status.textContent.trim() !== 'On.') return;
+                start.disconnect();
+                const wait = () => new Promise(r => setTimeout(r, 80));
+                await wait();
+                const saved = Number(localStorage.getItem(key));
+                if (Number.isInteger(saved) && saved <= 128) {
+                    for (let n = 1; n < saved; n++) {
+                        for (const type of ['keydown', 'keyup'])
+                            knob.dispatchEvent(new KeyboardEvent(type, {key:'ArrowUp', code:'ArrowUp', bubbles:true}));
+                        await wait();
+                    }
+                }
+                new MutationObserver(() => {
+                    const match = pattern.textContent.trim().match(/^pattern ([0-9]+)$/);
+                    if (match) localStorage.setItem(key, match[1]);
+                }).observe(pattern, {childList: true, characterData: true, subtree: true});
+            });
+            start.observe(status, {childList: true, characterData: true, subtree: true});
+            """
 
         func webView(_: WKWebView, didFailProvisionalNavigation _: WKNavigation!, withError error: Error) {
             if (error as NSError).code != NSURLErrorCancelled { site.failed = true }

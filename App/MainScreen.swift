@@ -170,6 +170,7 @@ struct MainScreen: View {
     @State private var firmwareUpdate: FirmwareUpdatePrompt?   // a newer version of the firmware just started
     @State private var launchChecked = false            // (the launch notice decided: the firmware prompt waits for it)
     @State private var readerOpen = false              // the manager layer shows the screen reader, not the editor
+    @AppStorage("rfm1.webInstrument") private var lastWebInstrument: WebInstrument?
     @State private var webInstrument: WebInstrument?
     @State private var showManager = false             // (section 18 step 5) the firmware's own web manager
     @State private var askReset = false                 // Start fresh… asked inline (the Firmware page)
@@ -367,7 +368,7 @@ struct MainScreen: View {
             if let f = last, f.error == nil { player.select(f.key) }
         }
         .fileDialogDefaultDirectory(showImporter ? (importingBackup ? PickerFolder.restore : PickerFolder.firmware).url : nil)
-        .fullScreenCover(item: $webInstrument) { instrument in
+        .fullScreenCover(item: $webInstrument, onDismiss: { lastWebInstrument = nil }) { instrument in
             WebInstrumentPage(instrument: instrument, player: player)
         }
         .fullScreenCover(isPresented: $showDiagnostics) {
@@ -381,7 +382,10 @@ struct MainScreen: View {
             if p == .background { Task { await recorder.stop() } }   // (the camera and the screen stop in the background)
         }   // (files put in Documents/States meanwhile)
         .onOpenURL { url in                             // (a .rfm1state: imported, its States page)
-            guard url.isFileURL, url.pathExtension.lowercased() == StateFile.fileExtension else { return }
+            guard url.isFileURL else { return }
+            webInstrument = nil
+            lastWebInstrument = nil
+            guard url.pathExtension.lowercased() == StateFile.fileExtension else { return }
             openState(url)
         }
         .onOpenURL { url in                             // (a .rfm1transfer: everything imported, the transfer page)
@@ -448,6 +452,10 @@ struct MainScreen: View {
     private func launch() {
         guard !launched else { return }
         launched = true
+        // An explicit launch (a core, the screenshot scripts, a test) takes precedence.
+        if ProcessInfo.processInfo.arguments.dropFirst().allSatisfy({ !$0.hasPrefix("-") }) {
+            webInstrument = lastWebInstrument
+        }
         store.observe()
         skins.observe()
         prompter.start()
@@ -975,6 +983,7 @@ struct MainScreen: View {
                 SheetList {
                     ForEach(WebInstrument.allCases) { instrument in
                         SheetRow(instrument.rawValue, value: instrument.url.host, divider: instrument != WebInstrument.allCases.last) {
+                            lastWebInstrument = instrument
                             webInstrument = instrument
                         }
                     }
