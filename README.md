@@ -185,6 +185,11 @@ own LCD, captured ~3 s after it boots when none exists yet (never an all-black f
 `Thumbs/<firmwareID>.png` (`FirmwareThumbs`, `ThumbCapture`); without one the tile shows the name on a colour of its
 own. DEBUG `-makethumbs` runs each built-in core until it has one.
 
+In the app, **Firmware › Web instruments** opens [SHRUB](https://shrub.audio/editor/) or
+[X0X](https://charlesvestal.github.io/fm1-x0x/emu/) online. SHRUB opens its Serum 1 factory bank
+(**File › Browse Serum 1 Factory Presets**). The site plays its own sound and has no link to the FM-1.
+**Done** closes the site and restores the running firmware's sound setting.
+
 ## Imported firmware (.rfm1)
 
 Besides the built-in cores, the app plays `.rfm1` files: FM-1 firmware built as WebAssembly (docs/RFM1-FORMAT.md;

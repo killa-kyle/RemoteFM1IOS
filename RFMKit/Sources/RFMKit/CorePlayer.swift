@@ -622,8 +622,17 @@ public final class CorePlayer {
         return ok != 0
     }
 
+    /// A standalone web instrument takes the sound without changing the saved Sound switch.
+    @ObservationIgnored private var webInstrument = false
+    public func setWebInstrument(_ on: Bool) {
+        guard webInstrument != on else { return }
+        webInstrument = on
+        if mode == .core && !suspended { applyClock() }
+        setMixing(on)
+    }
+
     func applyClock() {
-        if audioOn {
+        if audioOn && !webInstrument {
             if !audioRunning { startAudio() }
             rfme_set_clock(e, Int32(audioRunning ? RFME_CLOCK_AUDIO : RFME_CLOCK_TIMER))
         } else {

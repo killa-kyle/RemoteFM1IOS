@@ -170,6 +170,7 @@ struct MainScreen: View {
     @State private var firmwareUpdate: FirmwareUpdatePrompt?   // a newer version of the firmware just started
     @State private var launchChecked = false            // (the launch notice decided: the firmware prompt waits for it)
     @State private var readerOpen = false              // the manager layer shows the screen reader, not the editor
+    @State private var webInstrument: WebInstrument?
     @State private var showManager = false             // (section 18 step 5) the firmware's own web manager
     @State private var askReset = false                 // Start fresh… asked inline (the Firmware page)
     @State private var askFresh = false                 // the same on the States page
@@ -366,6 +367,9 @@ struct MainScreen: View {
             if let f = last, f.error == nil { player.select(f.key) }
         }
         .fileDialogDefaultDirectory(showImporter ? (importingBackup ? PickerFolder.restore : PickerFolder.firmware).url : nil)
+        .fullScreenCover(item: $webInstrument) { instrument in
+            WebInstrumentPage(instrument: instrument, player: player)
+        }
         .fullScreenCover(isPresented: $showDiagnostics) {
             DiagnosticsScreen(controller: controller, player: player) { showDiagnostics = false }
         }
@@ -966,6 +970,17 @@ struct MainScreen: View {
                 .disabled(player.current == nil)
             }
             .padding(.top, 12)
+            if !searching {
+                SheetSectionTitle("Web instruments")
+                SheetList {
+                    ForEach(WebInstrument.allCases) { instrument in
+                        SheetRow(instrument.rawValue, value: instrument.url.host, divider: instrument != WebInstrument.allCases.last) {
+                            webInstrument = instrument
+                        }
+                    }
+                }
+                .disabled(recorder.isRecording || recorder.busy)
+            }
             SheetSectionTitle("Sort")
                 .overlay(alignment: .bottomTrailing) {
                     Button {
